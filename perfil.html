@@ -23,6 +23,7 @@
   .hidden{display:none !important}
   .status{padding:8px 10px;border-radius:6px;font-size:13px;margin-top:4px}
   .status.err{background:#5a101055;border:1px solid var(--red)}
+  .status.ok{background:#14452f55;border:1px solid #2fa362}
   .row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding:12px 0}
   .row:last-child{border-bottom:0}
   .tag{font-size:12px;padding:3px 9px;border-radius:12px}
@@ -45,7 +46,9 @@
       <input type="email" id="login-email" placeholder="Correo" required>
       <input type="password" id="login-pass" placeholder="Contraseña" required>
       <button type="submit">Entrar</button>
+      <p style="margin:8px 0 0"><a href="#" id="olvide">¿Olvidaste tu contraseña?</a></p>
     </form>
+    <div id="reset-msg" class="status hidden"></div>
     <form id="form-register" class="hidden">
       <input type="email" id="reg-email" placeholder="Correo" required>
       <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
@@ -115,6 +118,24 @@ $("form-register").onsubmit=async e=>{
   }catch(err){showAuthError(traducirError(err.code))}
 };
 $("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+$("olvide").onclick=async e=>{
+  e.preventDefault();
+  const correo=$("login-email").value.trim();
+  const msg=$("reset-msg");
+  if(!correo){
+    msg.textContent="Primero escribe tu correo arriba, y vuelve a pulsar aquí.";
+    msg.className="status err";return;
+  }
+  try{
+    await auth.sendPasswordResetEmail(correo);
+    msg.textContent="Te enviamos un correo a "+correo+" con un enlace para crear una nueva contraseña. Revisa también la carpeta de spam.";
+    msg.className="status ok";
+  }catch(err){
+    msg.textContent=err.code==="auth/user-not-found"?"No existe una cuenta con ese correo.":"No se pudo enviar el correo. Intenta de nuevo.";
+    msg.className="status err";
+  }
+};
 
 auth.onAuthStateChanged(async user=>{
   if(user){
