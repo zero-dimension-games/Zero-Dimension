@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel — Nochebuena sin salida</title>
+<style>
+  body{margin:0;background:#05070a;color:#e9e2d0;font-family:system-ui,sans-serif;padding:24px}
+  h1{color:#c3202c}
+  input{padding:10px;border-radius:6px;border:1px solid #444;background:#111;color:#fff;margin-bottom:10px;width:260px}
+  button{padding:10px 16px;border-radius:6px;border:0;background:#14452f;color:#fff;cursor:pointer;margin-left:6px}
+  table{width:100%;border-collapse:collapse;margin-top:20px}
+  td,th{border-bottom:1px solid #333;padding:8px;text-align:left;font-size:14px}
+  .ok{color:#4fdc8c}.err{color:#ff6060}
+  #login-box{max-width:320px}
+</style>
+</head>
+<body>
+<h1>Panel de pagos</h1>
+
+<div id="login-box">
+  <input type="email" id="email" placeholder="Tu correo de administrador"><br>
+  <input type="password" id="pass" placeholder="Contraseña"><br>
+  <button id="btn-login">Entrar</button>
+  <p id="login-err" class="err"></p>
+</div>
+
+<div id="panel" style="display:none">
+  <p>Conectado como <strong id="who"></strong> — <a href="#" id="logout" style="color:#d8b35a">salir</a></p>
+  <table>
+    <thead><tr><th>Correo</th><th>Método</th><th>Estado</th><th>Fecha</th><th>Acción</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+const $=id=>document.getElementById(id);
+
+$("btn-login").onclick=async()=>{
+  try{await auth.signInWithEmailAndPassword($("email").value,$("pass").value)}
+  catch(e){$("login-err").textContent="Correo o contraseña incorrectos."}
+};
+$("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    $("login-box").style.display="none";
+    $("panel").style.display="block";
+    $("who").textContent=user.email;
+    cargar();
+  }else{
+    $("login-box").style.display="block";
+    $("panel").style.display="none";
+  }
+});
+
+async function cargar(){
+  try{
+    const snap=await db.collection("purchases").orderBy("requestedAt","desc").get();
+    const rows=$("rows");rows.innerHTML="";
+    snap.forEach(doc=>{
+      const d=doc.data();
+      const tr=document.createElement("tr");
+      const fecha=d.requestedAt?d.requestedAt.toDate().toLocaleString():"-";
+      tr.innerHTML=`<td>${d.email||""}</td><td>${d.method||""}</td>
+        <td class="${d.status==='paid'?'ok':''}">${d.status}</td>
+        <td>${fecha}</td>
+        <td>${d.status!=='paid'?'<button data-id="'+doc.id+'">Aprobar</button>':''}</td>`;
+      rows.appendChild(tr);
+    });
+    rows.querySelectorAll("button[data-id]").forEach(b=>{
+      b.onclick=async()=>{
+        await db.collection("purchases").doc(b.dataset.id).update({status:"paid"});
+        cargar();
+      };
+    });
+  }catch(e){
+    $("rows").innerHTML=`<tr><td colspan="5" class="err">No se pudo cargar: ${e.message}</td></tr>`;
+  }
+}
+</script>
+</body>
+</html>

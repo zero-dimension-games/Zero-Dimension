@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nochebuena sin salida</title>
+<meta name="description" content="Un juego de terror navideño en primera persona. Resuelve los acertijos y escapa de la casa antes de que él te encuentre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05070a; --panel:#0d1117cc; --red:#c3202c; --green:#14452f;
+    --gold:#d8b35a; --text:#e9e2d0; --muted:#9a9488;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Lora,serif;line-height:1.6}
+  h1,h2,h3{font-family:Creepster,cursive;letter-spacing:1px;color:var(--red);text-shadow:0 0 12px #c3202c55}
+  a{color:var(--gold)}
+  .wrap{max-width:900px;margin:0 auto;padding:24px}
+  header.hero{position:relative;text-align:center;padding:60px 20px 40px;background:radial-gradient(ellipse at top,#1a1020 0%,#05070a 70%)}
+  header.hero img{max-width:100%;border-radius:10px;box-shadow:0 10px 50px #000a;margin-top:14px}
+  header.hero h1{font-size:clamp(32px,7vw,56px);margin:0}
+  header.hero p.tag{color:var(--muted);font-style:italic}
+  section{margin:36px 0}
+  .card{background:var(--panel);border:1px solid #d8b35a33;border-radius:10px;padding:22px}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .shots img{width:100%;border-radius:8px;display:block}
+  ul.features{padding-left:20px}
+  .price{font-size:28px;color:var(--gold);font-weight:600}
+  button,input{font-family:Lora,serif;font-size:16px;padding:10px 16px;border-radius:6px;border:1px solid #d8b35a55}
+  button{background:var(--green);color:#fff;cursor:pointer}
+  button.secondary{background:#222}
+  button:hover{filter:brightness(1.15)}
+  input{background:#000;color:#fff;width:100%;margin-bottom:10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .hidden{display:none !important}
+  .status{padding:10px;border-radius:6px;margin:10px 0;font-size:14px}
+  .status.ok{background:#14452f55;border:1px solid #2fa362}
+  .status.wait{background:#5a4a1055;border:1px solid var(--gold)}
+  .status.err{background:#5a101055;border:1px solid var(--red)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;background:#1a1a1a}
+  .tabs button.active{background:var(--red)}
+  footer{text-align:center;color:var(--muted);padding:40px 20px;font-size:13px}
+  .qr{max-width:220px;display:block;margin:12px auto;border-radius:8px}
+  #paypal-button{margin-top:10px}
+  .muted{color:var(--muted);font-size:14px}
+  .playwrap{aspect-ratio:16/9;width:100%;border:1px solid var(--gold);border-radius:8px;overflow:hidden}
+  .playwrap iframe{width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>Nochebuena sin salida</h1>
+  <p class="tag">él está despierto esta noche</p>
+  <img src="portada.png" alt="Portada de Nochebuena sin salida">
+</header>
+
+<div class="wrap">
+
+  <section class="card">
+    <h2>El juego</h2>
+    <p>Despiertas en una casa que no es la tuya. El árbol sigue encendido, la puerta está cerrada con llave y alguien más sigue despierto, esperándote entre los adornos navideños.</p>
+    <p>Explora la casa en primera persona, resuelve los acertijos escondidos entre los regalos, las velas y los adornos del árbol, y encuentra la manera de salir antes de que él te encuentre.</p>
+    <ul class="features">
+      <li>Exploración en primera persona dentro de una casa decorada por Navidad</li>
+      <li>Acertijos encadenados: cuenta, escucha y observa para avanzar</li>
+      <li>Un perseguidor que reacciona a tu luz y a tus errores</li>
+      <li>Dos modos de dificultad: Normal y Pesadilla</li>
+      <li>Ajustes de sensibilidad, brillo de linterna y volumen</li>
+    </ul>
+  </section>
+
+  <section id="auth-section" class="card">
+    <div id="logged-out">
+      <div class="tabs">
+        <button id="tab-login" class="active">Iniciar sesión</button>
+        <button id="tab-register">Crear cuenta</button>
+      </div>
+      <form id="form-login">
+        <input type="email" id="login-email" placeholder="Correo" required>
+        <input type="password" id="login-pass" placeholder="Contraseña" required>
+        <button type="submit">Entrar</button>
+      </form>
+      <form id="form-register" class="hidden">
+        <input type="email" id="reg-email" placeholder="Correo" required>
+        <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
+        <button type="submit">Crear cuenta</button>
+      </form>
+      <div id="auth-error" class="status err hidden"></div>
+    </div>
+
+    <div id="logged-in" class="hidden">
+      <p>Sesión iniciada como <strong id="user-email"></strong> — <a href="#" id="logout">cerrar sesión</a></p>
+
+      <div id="status-none">
+        <h2>Comprar el juego</h2>
+        <p class="price">S/ 15.00 <span class="muted">(pago único)</span></p>
+
+        <div class="card">
+          <h3>Pagar con PayPal</h3>
+          <div id="paypal-button"></div>
+          <p class="muted">Pago con tarjeta o cuenta de PayPal. Tras pagar, tu acceso se activa en poco tiempo (no es automático: lo confirmamos a mano).</p>
+        </div>
+
+        <div class="card">
+          <h3>Pagar con Yape</h3>
+          <img class="qr" src="yape-qr.png" alt="Código QR de Yape">
+          <p>Escanea el QR y paga <strong>S/ 15.00</strong>. Luego envía tu captura de pago por WhatsApp a <a href="https://wa.me/51XXXXXXXXX" target="_blank">+51 XXX XXX XXX</a> y pulsa el botón de abajo.</p>
+          <button id="btn-yape">Ya pagué por Yape</button>
+        </div>
+
+        <div id="purchase-msg" class="status hidden"></div>
+      </div>
+
+      <div id="status-pending" class="hidden">
+        <div class="status wait">Tu pago está en revisión. Te avisaremos apenas se confirme. Puede tardar algunas horas.</div>
+      </div>
+
+      <div id="status-paid" class="hidden">
+        <h2>¡Gracias por tu compra!</h2>
+        <div class="row">
+          <button id="btn-play">Jugar en el navegador</button>
+          <a href="Nochebuena-sin-salida-Windows.zip"><button class="secondary">Descargar para Windows</button></a>
+        </div>
+        <div id="play-area" class="playwrap hidden" style="margin-top:14px">
+          <iframe id="play-frame" src="" allow="autoplay; pointer-lock"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>Nochebuena sin salida — un juego hecho de forma independiente.</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.paypal.com/sdk/js?client-id=TU_PAYPAL_CLIENT_ID&currency=USD"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const $=id=>document.getElementById(id);
+
+// pestañas login/registro
+$("tab-login").onclick=()=>{$("tab-login").classList.add("active");$("tab-register").classList.remove("active");$("form-login").classList.remove("hidden");$("form-register").classList.add("hidden")};
+$("tab-register").onclick=()=>{$("tab-register").classList.add("active");$("tab-login").classList.remove("active");$("form-register").classList.remove("hidden");$("form-login").classList.add("hidden")};
+
+function showAuthError(msg){$("auth-error").textContent=msg;$("auth-error").classList.remove("hidden")}
+
+$("form-login").onsubmit=async e=>{
+  e.preventDefault();
+  try{await auth.signInWithEmailAndPassword($("login-email").value,$("login-pass").value)}
+  catch(err){showAuthError(traducirError(err.code))}
+};
+$("form-register").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const cred=await auth.createUserWithEmailAndPassword($("reg-email").value,$("reg-pass").value);
+    await db.collection("users").doc(cred.user.uid).set({email:cred.user.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(err){showAuthError(traducirError(err.code))}
+};
+$("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+function traducirError(code){
+  const m={
+    "auth/email-already-in-use":"Ese correo ya tiene una cuenta.",
+    "auth/invalid-email":"Correo inválido.",
+    "auth/weak-password":"La contraseña es muy corta (mínimo 6 caracteres).",
+    "auth/wrong-password":"Contraseña incorrecta.",
+    "auth/user-not-found":"No existe una cuenta con ese correo.",
+    "auth/invalid-credential":"Correo o contraseña incorrectos."
+  };
+  return m[code]||"Ocurrió un error. Intenta de nuevo.";
+}
+
+let unsub=null;
+auth.onAuthStateChanged(user=>{
+  if(unsub){unsub();unsub=null}
+  if(user){
+    $("logged-out").classList.add("hidden");
+    $("logged-in").classList.remove("hidden");
+    $("user-email").textContent=user.email;
+    unsub=db.collection("purchases").doc(user.uid).onSnapshot(snap=>{
+      const status=snap.exists?snap.data().status:"none";
+      $("status-none").classList.toggle("hidden",status!=="none");
+      $("status-pending").classList.toggle("hidden",status!=="pending");
+      $("status-paid").classList.toggle("hidden",status!=="paid");
+    },err=>console.error(err));
+  }else{
+    $("logged-out").classList.remove("hidden");
+    $("logged-in").classList.add("hidden");
+  }
+});
+
+$("btn-yape").onclick=async()=>{
+  const user=auth.currentUser;if(!user)return;
+  try{
+    await db.collection("purchases").doc(user.uid).set({
+      status:"pending",method:"yape",email:user.email,
+      requestedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $("purchase-msg").textContent="Recibimos tu aviso. Revisaremos tu pago pronto.";
+    $("purchase-msg").className="status ok";
+  }catch(err){
+    $("purchase-msg").textContent="No se pudo registrar. Intenta de nuevo.";
+    $("purchase-msg").className="status err";
+  }
+};
+
+if(window.paypal){
+  paypal.Buttons({
+    style:{color:"gold",label:"paypal"},
+    createOrder:(data,actions)=>actions.order.create({purchase_units:[{amount:{value:"4.00"}}]}),
+    onApprove: async (data,actions)=>{
+      await actions.order.capture();
+      const user=auth.currentUser;if(!user)return;
+      await db.collection("purchases").doc(user.uid).set({
+        status:"pending",method:"paypal",email:user.email,orderId:data.orderID,
+        requestedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+  }).render("#paypal-button");
+}
+
+$("btn-play").onclick=()=>{
+  $("play-area").classList.remove("hidden");
+  $("play-frame").src="nochebuena-sin-salida.html";
+};
+</script>
+</body>
+</html>

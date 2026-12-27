@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nochebuena sin salida</title>
+<meta name="claude:search" content="Juego de terror en primera persona y 3D dentro de una casa decorada por Navidad. Se exploran habitaciones oscuras, se resuelven acertijos y se escapa de un Santa siniestro.">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Lora&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:#05070a;color:#e9e2d0;font:16px Lora,serif;touch-action:none;user-select:none}
+canvas{display:block}
+.o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#05070af2;z-index:3}
+.o[hidden]{display:none}
+h1{font:48px Creepster,cursive;color:#c3202c;margin:0 0 12px}
+p{max-width:34em;line-height:1.5;white-space:pre-line}
+button,input{font:18px Lora,serif;padding:10px 22px;margin:6px;background:#14452f;color:#fff;border:1px solid #d8b35a;border-radius:4px}
+input{width:6em;text-align:center;background:#000}
+#hud{position:fixed;left:12px;top:calc(10px + env(safe-area-inset-top,0px));text-shadow:0 0 4px #000;white-space:pre-line}
+#msg{position:fixed;left:0;right:0;bottom:22%;text-align:center;padding:0 16px;text-shadow:0 0 6px #000}
+#dot{position:fixed;left:50%;top:50%;width:4px;height:4px;background:#fff8;border-radius:2px}
+#use{position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+#use{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+#inv{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;pointer-events:none}
+#inv div{width:66px;height:64px;border:1px solid #d8b35a55;border-radius:6px;background:#000a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:28px}
+#inv div.on{border-color:#d8b35a;background:#14452fcc}#inv small{font-size:11px;margin:3px}
+#gear{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:4;font-size:15px;padding:6px 12px}
+#hud{right:130px}#set{z-index:5}#set label{display:block;width:min(300px,100%);margin:10px}#set input{width:100%;padding:0}
+#difs button{background:#000;opacity:.6}#difs button.on{background:#7d0710;opacity:1}
+</style></head><body>
+<div id="hud"></div><div id="msg"></div><div id="dot"></div><button id="use">Usar</button><div id="inv"></div><button id="gear">⚙ Ajustes</button>
+<div class="o" id="set" hidden><h1>Ajustes</h1>
+<label>Sensibilidad <output></output><input type="range" id="sens" min="0.2" max="3" step="0.1"></label>
+<label>Brillo de la linterna <output></output><input type="range" id="luz" min="0.6" max="1.8" step="0.1"></label>
+<label>Volumen <output></output><input type="range" id="vol" min="0" max="1.5" step="0.05"></label>
+<button id="back">Volver</button></div>
+<div class="o" id="start"><h1>Nochebuena sin salida</h1>
+<p>Despertaste en una casa ajena. El árbol sigue encendido. La puerta está cerrada.
+Alguien más sigue despierto.
+
+PC: WASD para moverte, ratón para mirar, E para usar.
+Móvil: desliza a la izquierda para caminar y a la derecha para mirar.
+Juega con audífonos.</p><div id="difs"><button data-d="1">Normal</button><button data-d="2">Pesadilla</button></div><button id="go">Entrar a la casa</button></div>
+<div class="o" id="panel" hidden><h1 id="pt"></h1><p id="pp"></p><input id="code" inputmode="numeric" maxlength="4" hidden><div><button id="ok" hidden>Abrir</button><button id="close">Cerrar</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE;
+const MAP=["#############","#...#...#...#","#...........#","#...#...#...#","##.###.###.##","#...........#","#...#...#...#","#...#...#...#","##.###.###.##","#...#...#...#","#...........#","#...#...#...#","#############"];
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
+const S=new T.Scene();S.fog=new T.FogExp2(0x05070a,.11);
+const C=new T.PerspectiveCamera(72,innerWidth/innerHeight,.05,60);C.rotation.order="YXZ";S.add(C);
+onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
+S.add(new T.AmbientLight(0x35405c,.45));
+function spot(c,d,a,pe){const l=new T.SpotLight(c,1,d,a,pe,1.3);l.position.set(.22,-.18,0);C.add(l,l.target);l.target.position.set(0,0,-6);return l}
+const flash=spot(0xfff1d6,22,.36,.55),halo=spot(0xcfdcff,12,.68,1);
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;flash.castShadow=true;flash.shadow.mapSize.set(1024,1024);flash.shadow.bias=-.002;
+let cfg={sens:1,luz:1,vol:1};try{Object.assign(cfg,JSON.parse(localStorage.getItem("cfg")))}catch(e){}
+function tex(base,draw,rx,ry){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.fillStyle=base;g.fillRect(0,0,128,128);draw(g);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const lam=(c,o)=>new T.MeshPhongMaterial(Object.assign({color:c,shininess:6,specular:0x111111},o));
+function add(geo,mat,x,y,z,p=S){const m=new T.Mesh(geo,typeof mat=="number"?lam(mat):mat);m.position.set(x,y,z);p.add(m);return m}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h)=>new T.CylinderGeometry(a,b,h,10),ball=r=>new T.SphereGeometry(r,10,8),glow=c=>new T.MeshBasicMaterial({color:c});
+const wallMat=lam(0xffffff,{map:tex("#4a1c22",g=>{g.fillStyle="#5c2a2c";for(let i=0;i<128;i+=32)g.fillRect(i,0,12,128);g.fillStyle="#2b1a12";g.fillRect(0,96,128,32)},1,1)});
+MAP.forEach((r,z)=>[...r].forEach((c,x)=>{if(c=="#")add(box(2,3,2),wallMat,x*2,1.5,z*2)}));
+const floor=add(new T.PlaneGeometry(26,26),lam(0xffffff,{map:tex("#3a2618",g=>{g.strokeStyle="#1b100a";for(let i=0;i<128;i+=16){g.strokeRect(0,i,128,16);g.strokeRect((i*5)%128,i,1,16)}},13,13)}),12,0,12);floor.rotation.x=-Math.PI/2;
+add(new T.PlaneGeometry(26,26),0x1c1a18,12,3,12).rotation.x=Math.PI/2;
+const COL=[0xff2020,0x20d040,0x2060ff,0xffd020],bulbs=[];
+// guirnaldas con luces
+for(const [z,a,b] of [[9.05,1,23],[14.95,1,9],[17.05,1,23],[1.05,9,15]])for(let x=a,i=0;x<b;x+=.7,i++){bulbs.push(add(ball(.045),glow(COL[i%4]),x,2.55-Math.abs(Math.sin(x*2))*.15,z))}
+const items=[],solid=[];
+function item(obj,label,fn){const it={obj,label,fn};items.push(it);return it}
+function gift(x,z,c,s=.45){const g=new T.Group();g.position.set(x,0,z);S.add(g);add(box(s,s,s),c,0,s/2,0,g);add(box(s*1.02,s*1.02,s*.18),0xe8d8a0,0,s/2,0,g);add(box(s*.18,s*1.03,s*1.02),0xe8d8a0,0,s/2,0,g);return g}
+function light(c,i,d,x,y,z){const l=new T.PointLight(c,i,d);l.position.set(x,y,z);S.add(l);return l}
+// árbol
+for(let i=0;i<4;i++)add(new T.ConeGeometry(.85-i*.17,.7,12),0x0f3d22,12,.55+i*.4,10);
+for(let i=0;i<26;i++){const h=.35+i*.06,r=.78*(1-i/30);bulbs.push(add(ball(.05),glow(COL[i%4]),12+Math.cos(i*2.4)*r,h,10+Math.sin(i*2.4)*r))}
+add(ball(.13),glow(0xffe070),12,2.3,10);solid.push([12,10,.8]);const treeL=light(0xffaa55,.8,7,12,2,11);
+// chimenea y 3 medias
+add(box(2.2,1.3,.5),0x6b3b2e,12,.65,1.25);add(box(1.1,.7,.1),glow(0x240800),12,.4,1.52);const fire=light(0xff5510,1,5,12,.8,2.1);
+[-.7,0,.7].forEach(d=>{add(box(.18,.4,.08),0xc0202c,12+d,1,1.55);add(box(.28,.14,.08),0xc0202c,12.07+d,.78,1.55)});
+// 2 muñecos de nieve
+[[18.2,18.2],[22,22]].forEach(([x,z])=>{[[.38,.38],[.27,.92],[.19,1.33]].forEach(([r,y])=>add(ball(r),0xdfe6ee,x,y,z));[-.07,.07].forEach(e=>add(ball(.03),glow(0x000000),x+e,1.38,z-.18));solid.push([x,z,.4])});
+// 5 velas
+add(box(1.6,.8,.5),0x3b2415,21,.4,1.3);for(let i=0;i<5;i++){add(cyl(.05,.05,.35),0xeee5cc,20.4+i*.3,1,1.3);add(ball(.045),glow(0xffb030),20.4+i*.3,1.23,1.3)}light(0xff9933,.7,5,21,1.6,2);
+// 4 campanas
+for(let i=0;i<4;i++)add(cyl(.05,.17,.24),new T.MeshLambertMaterial({color:0xd8a830,emissive:0x332200}),10.9+i*.7,2.75,22.9);
+// muebles y adornos
+[[2,6],[22,10],[2,14],[10,14],[18,14]].forEach(([x,z],i)=>{gift(x,z+(i%2)*.3,COL[i%4]&0x777777,.6);solid.push([x,z,.4])});
+const wr=add(new T.TorusGeometry(.35,.11,8,18),0x14502a,12,1.8,22.8);add(ball(.08),glow(0xff2020),12,1.45,22.74);
+const door=add(box(1.9,2.6,.15),0x3a2010,12,1.3,22.93);
+// estado
+let st={safe:0,fuse:0,power:0,key:0,seq:[]},play=false,dead=false,yaw=-1.1,pitch=0,ac,beat=0,step=0,mtime=0,rage=0;
+const P=new T.Vector3(4,1.6,20);
+function say(t,s=4){$("msg").textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$("msg").textContent="",s*1000)}
+function hud(){$("inv").innerHTML=[["📜","Nota",st.note],["🔌","Fusible",st.fuse&&!st.power],["🗝️","Llave",st.key]].map(([i,n,h])=>`<div class="${h?"on":""}">${h?i:""}<small>${h?n:"vacío"}</small></div>`).join("");$("hud").textContent="Objetivo: "+(st.key?"abre la puerta principal":st.power?"los regalos de colores":st.fuse?"devuelve la luz":st.safe?"":"abre la caja fuerte")}
+function panel(t,p,input){play=false;document.exitPointerLock&&document.exitPointerLock();$("pt").textContent=t;$("pp").textContent=p;$("code").hidden=$("ok").hidden=!input;$("code").value="";$("panel").hidden=false}
+$("close").onclick=()=>{$("panel").hidden=true;if(dead)location.reload();else{play=true;lock()}};
+let was=false;
+function settings(open){if(open==!$("set").hidden)return;if(open){was=play;play=false;mx=my=0;for(const k in keys)keys[k]=0;document.exitPointerLock&&document.exitPointerLock()}else{play=was;if(play)lock()}$("set").hidden=!open}
+$("gear").onclick=()=>settings($("set").hidden);$("back").onclick=()=>settings(false);
+for(const id of ["sens","luz","vol"]){const i=$(id),o=i.previousElementSibling;i.value=cfg[id];o.value=Math.round(cfg[id]*100)+"%";i.oninput=()=>{cfg[id]=+i.value;if(ac)ac.master.gain.value=cfg.vol;o.value=Math.round(cfg[id]*100)+"%";try{localStorage.setItem("cfg",JSON.stringify(cfg))}catch(e){}}}
+// dificultad: velocidad de Santa y cuánto avanza al alumbrarlo
+const DIF=[{v:.72,luz:.1},{v:1,luz:.35},{v:1.35,luz:.8}];if(cfg.dif!=2)cfg.dif=1;
+const marca=()=>document.querySelectorAll("#difs button").forEach(b=>b.classList.toggle("on",+b.dataset.d==cfg.dif));
+document.querySelectorAll("#difs button").forEach(b=>b.onclick=()=>{cfg.dif=+b.dataset.d;marca();try{localStorage.setItem("cfg",JSON.stringify(cfg))}catch(e){}});marca();
+// audio
+function tone(f,d,v=.1,type="sine",to){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.master);o.start();o.stop(n+d)}
+// risa: jo jo jo grave y distorsionada
+function laugh(){if(!ac)return;const n=ac.currentTime,f=ac.createBiquadFilter(),g=ac.createGain();f.type="bandpass";f.frequency.value=480;f.Q.value=2.5;g.gain.value=1.6;f.connect(g).connect(ac.master);const eco=ac.createDelay(),ev=ac.createGain();eco.delayTime.value=.22;ev.gain.value=.4;g.connect(eco).connect(ev).connect(ac.master);ev.connect(eco);setTimeout(()=>ev.disconnect(),4000);
+[0,.5,1,1.55].forEach((t,i)=>[1,1.04,.5].forEach(m=>{const o=ac.createOscillator(),a=ac.createGain(),s=n+t,d=i==3?1.1:.34;o.type="sawtooth";o.frequency.setValueAtTime((150-i*14)*m,s);o.frequency.exponentialRampToValueAtTime((85-i*8)*m,s+d);a.gain.setValueAtTime(.001,s);a.gain.exponentialRampToValueAtTime(.5,s+.05);a.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(a).connect(f);o.start(s);o.stop(s+d)}))}
+const aura=document.body.appendChild(document.createElement("div"));aura.style.cssText="position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2";let lt=10;
+function glowScreen(c){aura.style.transition="none";aura.style.boxShadow="inset 0 0 90px 30px "+c;aura.style.opacity=1;aura.offsetWidth;aura.style.transition="opacity 1.1s ease-in";aura.style.opacity=0}
+// nota inicial
+const note=(x,z,t,p)=>item(add(box(.35,.02,.45),glow(0xd9cfa8),x,.75,z),"Leer nota",()=>{st.note=1;hud();panel(t,p)});
+add(box(.7,.72,.7),0x3b2415,6,.36,19);note(6,19,"Una carta arrugada","«La caja del estudio guarda lo que devuelve la luz.\nCuenta en este orden:\nlo que cuelga sobre el fuego,\nlos que nunca se derriten,\nlo que llora cera,\ny lo que canta junto a la salida.»");
+// caja fuerte
+const safe=add(box(.8,.9,.6),0x555e66,2,.45,2.1);add(cyl(.12,.12,.08),0xd8b35a,2,.55,2.43).rotation.x=Math.PI/2;
+item(safe,"Abrir caja fuerte",()=>{if(st.safe)return say("Ya está vacía.");panel("Caja fuerte","Introduce las 4 cifras.",true)});
+$("ok").onclick=()=>{if($("code").value=="3254"){st.safe=st.fuse=1;$("panel").hidden=true;play=true;lock();hud();say("Tienes un fusible. Detrás de ti se oye: «Jo... jo... jo...»",6);santa.visible=true;laugh()}else{$("pp").textContent="No se abre. Algo golpea dentro de las paredes.";tone(60,.4,.4,"square")}};
+// fusibles
+const fb=add(box(.6,.8,.15),0x777777,22.9,1.4,4);fb.rotation.y=Math.PI/2;add(ball(.05),glow(0xff0000),22.78,1.7,4);
+item(fb,"Caja de fusibles",()=>{if(st.power)return showSeq();if(!st.fuse)return say("Falta un fusible.");st.power=1;hud();say("Volvió la corriente. El árbol parpadea en un orden... míralo.",6);showSeq()});
+// secuencia
+const order=[2,0,3,1],names=["rojo","verde","azul","amarillo"];let showing=0;
+function showSeq(){showing=performance.now();say("Luces del árbol: "+order.map(i=>names[i]).join(", "),7)}
+[[8,10.6],[10,10.6],[14,10.6],[16,10.6]].forEach(([x,z],i)=>item(gift(x,z,COL[i]),"Tocar regalo "+names[i],()=>{if(!st.power)return say("El regalo suena hueco. Aún no.");if(st.key)return;tone(330+i*110,.4,.2,"triangle");st.seq.push(i);if(st.seq.some((v,k)=>v!=order[k])){st.seq=[];say("Orden incorrecto. Él te oyó.");rage=mtime+6;glowScreen("#f12");laugh();showSeq()}else if(glowScreen("#2f6"),st.seq.length==4){st.key=1;hud();say("Cae una llave oxidada. ¡Corre a la puerta!",5)}}));
+item(door,"Abrir la puerta",()=>{if(!st.key)return say("Cerrada con llave.");finale()});
+// Santa siniestro
+
+const santa=new T.Group();S.add(santa);santa.visible=false;const mon=santa.position;mon.set(12,0,4);
+add(cyl(.18,.5,1.6),0x5a0509,0,.8,0,santa);add(ball(.26),0xb8b0a0,0,1.8,0,santa);add(new T.ConeGeometry(.28,.6,10),0x8a0a10,.06,2.2,0,santa).rotation.z=-.3;add(ball(.09),0xddd8cc,.18,2.47,0,santa);add(new T.ConeGeometry(.25,.55,8),0xcfcabb,0,1.48,.17,santa).rotation.x=Math.PI;
+[-.09,.09].forEach(x=>add(ball(.04),glow(0xff1010),x,1.86,.23,santa));add(box(.2,.05,.05),glow(0x000000),0,1.7,.25,santa);
+for(let i=-3;i<4;i++)add(new T.ConeGeometry(.018,.07,5),glow(0xeeeecc),i*.028,1.715,.29,santa).rotation.x=Math.PI;
+add(cyl(.37,.4,.13),0x080808,0,.72,0,santa);add(box(.16,.13,.04),0xd8a830,0,.72,.4,santa);const rojo=new T.PointLight(0xff1010,.9,3.5);rojo.position.set(0,1.8,.6);santa.add(rojo);
+[-.42,.42].forEach(x=>{add(box(.09,1.3,.09),0x3a0306,x,.9,.1,santa).rotation.z=x*.35;add(ball(.1),0x222222,x*1.55,.28,.1,santa)});
+S.traverse(m=>{if(m.isMesh&&m.material.isMeshPhongMaterial)m.castShadow=m.receiveShadow=true});hud();
+// escena final
+let cine=null;
+function finale(){play=false;dead=true;document.exitPointerLock&&document.exitPointerLock();$("set").hidden=true;
+for(const i of ["hud","msg","dot","use","inv","gear"])$(i).style.display="none";
+const s=new T.Scene();s.background=new T.Color(0x0a1230);s.fog=new T.Fog(0x0a1230,12,40);
+s.add(new T.AmbientLight(0x6070a0,.6));const luna=new T.DirectionalLight(0x99aaff,.5);luna.position.set(-4,8,6);s.add(luna);
+const w=0x3b2417,a=(g,m,x,y,z)=>add(g,m,x,y,z,s);
+a(box(60,.2,60),0xc8d4e8,0,-.1,0);
+[[-4.75,2.5,1.5,5],[-3,4,2,2],[-1.75,2.5,.5,5],[0,.65,3,1.3],[0,4.35,3,1.3],[3.25,2.5,3.5,5]].forEach(([x,y,W,H])=>a(box(W,H,.5),w,x,y,.25));
+a(box(1.9,3,.1),0x050302,-3,1.5,0);
+const techo=a(new T.ConeGeometry(7.6,2.6,4),0xdde6f5,-.25,6.3,-.8);techo.rotation.y=Math.PI/4;techo.scale.z=.35;
+a(box(3,2.4,.05),glow(0xc9801f),0,2.5,-.45);
+const luz=new T.PointLight(0xffa030,1.2,8);luz.position.set(0,2.5,1.2);s.add(luz);
+const st2=santa.clone();st2.visible=true;st2.position.set(0,.45,.05);st2.rotation.set(0,0,0);st2.scale.set(1,1,.5);st2.children.splice(-2,2);s.add(st2);
+const brazo=new T.Group();brazo.position.set(.3,1.3,.5);st2.add(brazo);add(box(.11,.85,.11),0x8a0a10,0,.42,0,brazo);add(ball(.13),0xb8b0a0,0,.9,0,brazo);brazo.rotation.z=-2.6;
+const ojos=[-.09,.09].map(x=>add(ball(.055),glow(0xff0000),x,1.86,.27,st2));
+[[0,2.5,.08,2.4],[0,1.3,3.2,.14],[0,3.7,3.2,.14],[-1.5,2.5,.14,2.4],[1.5,2.5,.14,2.4]].forEach(([x,y,W,H],i)=>a(box(W,H,.1),0x1a0e08,i?x:-.75,y,.56));
+for(let x=-5;x<5;x+=.45)bulbs.push(a(ball(.07),glow(COL[bulbs.length%4]),x,4.9-Math.abs(Math.sin(x*3))*.2,.6));
+const p=[];for(let i=0;i<900;i++)p.push(Math.random()*24-12,Math.random()*9,Math.random()*16-3);
+const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+const nieve=new T.Points(g,new T.PointsMaterial({color:0xffffff,size:.05}));s.add(nieve);
+cine={s,cam:new T.PerspectiveCamera(60,1,.1,80),brazo,ojos,nieve,t:0,rio:0,fin:0}}
+function animar(dt){const c=cine;c.t+=dt;const k=Math.min(1,c.t/4.5),e=k*k*(3-2*k),z=Math.max(0,Math.min(1,(c.t-6)/2.5));
+c.cam.aspect=innerWidth/innerHeight;c.cam.updateProjectionMatrix();
+c.cam.position.set(-3*(1-e),1.6+(k<1?Math.abs(Math.sin(c.t*7))*.07:0),1.2+e*8-z*3);
+const giro=Math.max(0,Math.min(1,(c.t-3)/2));c.cam.rotation.set(giro*.06,Math.PI*(1-giro*giro*(3-2*giro)),0);
+if(c.t>5){c.brazo.rotation.z=-.35+Math.sin(c.t*4)*.4;if(!c.rio){c.rio=1;laugh()}}
+c.ojos.forEach(o=>o.scale.setScalar(1+z*(.5+Math.sin(c.t*8)*.2)));
+const q=c.nieve.geometry.attributes.position;for(let i=0;i<q.count;i++){let y=q.getY(i)-dt*.8;q.setY(i,y<0?9:y)}q.needsUpdate=true;
+R.render(c.s,c.cam);
+if(c.t>10.5&&!c.fin){c.fin=1;panel("Escapaste","¿Seguro que no volverá por ti?\n\nCerrar para jugar de nuevo.");$("panel").style.background="#05070a99"}}
+// te devora
+let comer=null;
+function grito(){if(!ac)return;const n=ac.currentTime,out=ac.createGain();out.gain.setValueAtTime(.001,n);out.gain.exponentialRampToValueAtTime(.9,n+.08);out.gain.setValueAtTime(.9,n+2);out.gain.exponentialRampToValueAtTime(.001,n+2.7);out.connect(ac.master);
+const vib=ac.createOscillator(),vg=ac.createGain();vib.frequency.value=11;vg.gain.value=55;vib.connect(vg);vib.start();vib.stop(n+2.8);
+[[1100,4],[2700,6]].forEach(([hz,q])=>{const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=hz;f.Q.value=q;f.connect(out);
+[1,1.013,2.01].forEach(m=>{const o=ac.createOscillator();o.type="sawtooth";[[0,700],[.2,1250],[.9,1080],[1.2,1400],[2,1150],[2.7,500]].forEach(([t,v],i)=>o.frequency[i?"linearRampToValueAtTime":"setValueAtTime"](v*m,n+t));vg.connect(o.frequency);o.connect(f);o.start(n);o.stop(n+2.8)})})}
+function devorar(){play=false;dead=true;document.exitPointerLock&&document.exitPointerLock();
+for(const i of ["hud","msg","dot","use","inv","gear"])$(i).style.display="none";
+santa.visible=false;const c=document.body.appendChild(document.createElement("canvas"));c.style.cssText="position:fixed;inset:0;width:100%;height:100%;z-index:2";
+comer={t:0,c,g:c.getContext("2d"),m:0};grito();tone(120,2.2,.4,"sawtooth",35)}
+function masticar(dt){const k=comer;k.t+=dt;const t=k.t,g=k.g,W=k.c.width=innerWidth,H=k.c.height=innerHeight,U=Math.min(W,H)/100;
+const sat=v=>Math.max(0,Math.min(1,v)),llega=1-Math.pow(1-sat(t/.45),3),abre=sat((t-.5)/1),entra=Math.pow(sat((t-1.7)/.8),2),cierra=sat((t-2.5)/.2);
+const oval=(x,y,a,b,f)=>{g.fillStyle=f;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()},poli=(f,...p)=>{g.fillStyle=f;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.fill()};
+g.fillStyle=`rgba(0,0,0,${.6*llega})`;g.fillRect(0,0,W,H);
+const my=12+abre*6,esc=U*(.3+.7*llega)*(1+entra*6),temb=(abre+entra)*U*.8;
+g.save();g.translate(W/2+(Math.random()-.5)*temb,H/2+(Math.random()-.5)*temb-my*U*entra);g.scale(esc,esc);
+// gorro, cara y barba
+poli("#7d0710",[-25,-24],[-4,-52],[22,-44],[38,-22],[24,-26]);oval(38,-20,6,6,"#cfc9bd");
+let s=g.createRadialGradient(0,-10,4,0,0,36);s.addColorStop(0,"#b9b49f");s.addColorStop(1,"#3d3a30");oval(0,0,27,32,s);
+for(let i=0;i<46;i++){const a=i/45*Math.PI,x=Math.cos(a)*27,y=Math.sin(a)*26+2;poli(i%3?"#bdb8aa":"#8f8a7e",[x-4,y-6],[x+4,y-6],[x*1.35+Math.sin(i*7+t*9),y*1.5+8+i%5*3])}
+oval(0,-24,30,5,"#d8d2c6");
+for(const d of [-1,1]){oval(d*11,-10,9,6,"#140806");g.shadowColor="#f00";g.shadowBlur=30;oval(d*11,-10,4.5,3.2,"#ff1a10");g.shadowBlur=0;oval(d*11,-10,.7,3,"#200");poli("#d8d2c6",[d*2,-13],[d*23,-22],[d*22,-18])}
+oval(0,-1,5,4.5,"#8c2a24");
+// boca
+const rx=13+abre*9,ry=2+abre*19;s=g.createRadialGradient(0,my,1,0,my,24);s.addColorStop(0,"#000");s.addColorStop(.6,"#1c0003");s.addColorStop(1,"#5a070d");
+oval(0,my,rx+1.5,ry+1.5,"#3b0509");oval(0,my,rx,ry,s);oval(Math.sin(t*14)*2,my+ry*.6,rx*.5,ry*.28,"#6e1620");
+for(let i=0;i<11;i++){const x=(i-5)/5.5*rx,borde=ry*Math.sqrt(1-(x/rx)**2),largo=(2.5+(i%2)*3)*(.5+abre*.6),w=rx/11;
+for(const d of [-1,1])poli("#ddd3ad",[x-w,my+d*borde],[x+w,my+d*borde],[x+Math.sin(i)*.6,my+d*(borde-largo)])}
+g.restore();
+// mordida
+if(cierra){const h=H*.56*cierra;g.fillStyle="#000";g.fillRect(0,0,W,h-H*.1);g.fillRect(0,H-h+H*.1,W,h);for(let i=0;i<9;i++){const x=W/9*i;poli("#000",[x,h-H*.11],[x+W/9,h-H*.11],[x+W/18,h+H*.04]);poli("#000",[x-W/18,H-h+H*.11],[x+W/18,H-h+H*.11],[x,H-h-H*.04])}}
+if(t>2.75){g.fillStyle="#000";g.fillRect(0,0,W,H)}
+if(t>2.65&&!k.m){k.m=1;[0,280,560].forEach(ms=>setTimeout(()=>tone(110,.18,.8,"square",30),ms))}
+if(t>3.8&&k.m<2){k.m=2;laugh();panel("Te devoró","«Qué delicioso regalo de Navidad.»\n\nCerrar para intentarlo de nuevo.")}}
+const cell=(x,z)=>(MAP[Math.round(z/2)]||"")[Math.round(x/2)]==".";
+function free(x,z){const r=.3;return [[r,r],[-r,r],[r,-r],[-r,-r]].every(([a,b])=>cell(x+a,z+b))&&!solid.some(([sx,sz,sr])=>Math.hypot(x-sx,z-sz)<sr+.2)}
+// ruta por la cuadrícula
+function next(){const a=[Math.round(mon.x/2),Math.round(mon.z/2)],b=[Math.round(P.x/2),Math.round(P.z/2)],q=[b],par={[b]:b};while(q.length){const c=q.shift();if(c+""==a+""){const n=par[c];return n+""==c+""||c+""==b+""?[P.x,P.z]:[n[0]*2,n[1]*2]}for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+i,c[1]+j];if(!par[n]&&MAP[n[1]][n[0]]=="."){par[n]=c;q.push(n)}}}return[P.x,P.z]}
+// controles
+const keys={},look=(x,y,s)=>{s*=cfg.sens;yaw-=x*s;pitch=Math.max(-1.2,Math.min(1.2,pitch-y*s))};
+function lock(){try{const p=R.domElement.requestPointerLock&&matchMedia("(pointer:fine)").matches&&R.domElement.requestPointerLock();p&&p.catch(()=>{})}catch(e){}}
+function target(){const f=new T.Vector3();C.getWorldDirection(f);let best,bd=.8;for(const it of items){const d=it.obj.position.clone().sub(P);d.y=0;const L=d.length();if(L>2.3)continue;const k=(d.x*f.x+d.z*f.z)/(L*Math.hypot(f.x,f.z)||1);if(k>bd){bd=k;best=it}}return best}
+function use(){if(!play)return;const t=target();if(t)t.fn()}
+onkeydown=e=>{if(e.code=="KeyP"){settings($("set").hidden);return}keys[e.code]=1;if(e.code=="KeyE"&&!e.repeat)use()};onkeyup=e=>keys[e.code]=0;
+$("use").onclick=use;
+const touch={};let mx=0,my=0;const el=R.domElement;
+el.onpointerdown=e=>{touch[e.pointerId]={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,move:e.pointerType=="touch"&&e.clientX<innerWidth/2};el.setPointerCapture(e.pointerId);if(play&&e.pointerType=="mouse")lock()};
+el.onpointermove=e=>{if(document.pointerLockElement){look(e.movementX,e.movementY,.0024);return}const t=touch[e.pointerId];if(!t)return;if(t.move){mx=Math.max(-1,Math.min(1,(e.clientX-t.x)/50));my=Math.max(-1,Math.min(1,(e.clientY-t.y)/50))}else{look(e.clientX-t.lx,e.clientY-t.ly,.006);t.lx=e.clientX;t.ly=e.clientY}};
+el.onpointerup=el.onpointercancel=e=>{if(touch[e.pointerId]&&touch[e.pointerId].move)mx=my=0;delete touch[e.pointerId]};
+$("go").onclick=()=>{$("start").hidden=true;play=true;lock();hud();try{ac=new AudioContext();ac.master=ac.createGain();ac.master.gain.value=cfg.vol;ac.master.connect(ac.destination);[41,43.5].forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sawtooth";o.frequency.value=f;g.gain.value=.025;o.connect(g).connect(ac.master);o.start()})}catch(e){}say("Hay una nota sobre la mesita, cerca de ti.",5)};
+// caja de música desafinada (Jingle Bells)
+const tune=[659,659,622,0,659,659,622,0,659,784,523,587,622,0,0,0];let ni=0;
+(function music(){if(play&&st.safe&&ni%2)tone(98,.18,.07,"square");if(play&&tune[ni%16])tone(tune[ni%16]*(.98+Math.random()*.03),.8,.035);ni++;if(play&&Math.random()<.02)tone(70,.25,.5,"square",30);setTimeout(music,st.key?170:st.safe?235:430)})();
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+if(cine){animar(dt);return}
+if(play){mtime+=dt;
+let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-my,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+mx;
+yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2;
+const l=Math.max(1,Math.hypot(f,s)),v=2.7*dt/l,dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+if(free(P.x+dx,P.z))P.x+=dx;if(free(P.x,P.z+dz))P.z+=dz;
+if(f||s){step+=dt;if(step>.45){step=0;tone(90,.08,.12,"triangle",40)}}
+let near=0;if(santa.visible){const fw=new T.Vector3();C.getWorldDirection(fw);const to=mon.clone().setY(1.6).sub(P),d=Math.hypot(to.x,to.z);
+const lit=to.normalize().dot(fw)>.88&&d<9;const [tx,tz]=next(),ux=tx-mon.x,uz=tz-mon.z,n=Math.hypot(ux,uz)||1,sp=(lit?DIF[cfg.dif].luz:(mtime<rage?2.3:st.key?1.9:1.25)*DIF[cfg.dif].v)*dt;
+mon.x+=ux/n*sp;mon.z+=uz/n*sp;santa.lookAt(P.x,0,P.z);mon.y=Math.abs(Math.sin(mtime*7))*.05;near=Math.max(0,1-d/10);if((lt-=dt)<0){lt=9+Math.random()*6;laugh()}
+if(d<.8)devorar();
+beat-=dt;if(beat<0&&near){beat=1.1-near*.8;tone(55,.15,.5*near+.1);setTimeout(()=>tone(48,.15,.4*near),140)}}
+const k=(Math.random()<.008+near*.12?.15:1)*cfg.luz;flash.intensity=2.1*k;halo.intensity=.7*k;
+const t=target();$("use").textContent=t?t.label+" (E)":"Usar";
+if(!dead){C.position.copy(P);C.rotation.set(pitch,yaw,0)}}
+if(comer)masticar(dt);
+const e=showing?Math.floor((now-showing)/700):9;
+if(showing&&e<8){const i=e%2?-1:order[e/2];treeL.color.setHex(i<0?0x000000:COL[i]);treeL.intensity=2}else{showing=0;treeL.color.setHex(0xffaa55);treeL.intensity=st.power?1.2:.6}
+bulbs.forEach((b,i)=>b.visible=Math.sin(now/400+i*1.7)>-.6);fire.intensity=.8+Math.random()*.4;
+R.render(S,C)}
+requestAnimationFrame(loop);
+</script></body></html>
