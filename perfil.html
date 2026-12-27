@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi perfil — Portal de juegos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#05070a;--panel:#0d1117cc;--red:#c3202c;--green:#14452f;--gold:#d8b35a;--text:#e9e2d0;--muted:#9a9488}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Lora,serif;line-height:1.6}
+  h1,h2{font-family:Creepster,cursive;letter-spacing:1px;color:var(--red);text-shadow:0 0 12px #c3202c55}
+  a{color:var(--gold)}
+  .wrap{max-width:640px;margin:0 auto;padding:24px}
+  nav{padding:14px 24px;font-size:14px}
+  .card{background:var(--panel);border:1px solid #d8b35a33;border-radius:10px;padding:22px;margin-top:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;background:#1a1a1a;color:#fff;border:1px solid #444;border-radius:6px;padding:10px;cursor:pointer;font-family:Lora,serif}
+  .tabs button.active{background:var(--red);border-color:var(--red)}
+  input{background:#000;color:#fff;width:100%;margin-bottom:10px;padding:10px;border-radius:6px;border:1px solid #d8b35a55;font-family:Lora,serif}
+  button[type=submit],.btn{background:var(--green);color:#fff;border:0;padding:10px 16px;border-radius:6px;cursor:pointer;font-family:Lora,serif}
+  .hidden{display:none !important}
+  .status{padding:8px 10px;border-radius:6px;font-size:13px;margin-top:4px}
+  .status.err{background:#5a101055;border:1px solid var(--red)}
+  .row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding:12px 0}
+  .row:last-child{border-bottom:0}
+  .tag{font-size:12px;padding:3px 9px;border-radius:12px}
+  .tag.paid{background:#14452f;color:#9fe8bd}
+  .tag.pending{background:#5a4a10;color:#ffe28a}
+  .muted{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<nav><a href="index.html">← Volver al catálogo</a></nav>
+<div class="wrap">
+  <h1>Mi perfil</h1>
+
+  <div id="logged-out" class="card">
+    <div class="tabs">
+      <button id="tab-login" class="active">Iniciar sesión</button>
+      <button id="tab-register">Crear cuenta</button>
+    </div>
+    <form id="form-login">
+      <input type="email" id="login-email" placeholder="Correo" required>
+      <input type="password" id="login-pass" placeholder="Contraseña" required>
+      <button type="submit">Entrar</button>
+    </form>
+    <form id="form-register" class="hidden">
+      <input type="email" id="reg-email" placeholder="Correo" required>
+      <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
+      <button type="submit">Crear cuenta</button>
+    </form>
+    <div id="auth-error" class="status err hidden"></div>
+  </div>
+
+  <div id="logged-in" class="hidden">
+    <div class="card">
+      <p>Conectado como <strong id="user-email"></strong> — <a href="#" id="logout">cerrar sesión</a></p>
+    </div>
+    <div class="card">
+      <h2>Mis juegos</h2>
+      <div id="lista"><p class="muted">Cargando...</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+const $=id=>document.getElementById(id);
+
+// mismo catálogo que index.html, para mostrar el título de cada juego comprado
+const juegos=[
+  {id:"nochebuena-sin-salida",titulo:"Nochebuena sin salida",pagina:"nochebuena.html"}
+];
+
+$("tab-login").onclick=()=>{$("tab-login").classList.add("active");$("tab-register").classList.remove("active");$("form-login").classList.remove("hidden");$("form-register").classList.add("hidden")};
+$("tab-register").onclick=()=>{$("tab-register").classList.add("active");$("tab-login").classList.remove("active");$("form-register").classList.remove("hidden");$("form-login").classList.add("hidden")};
+
+function showAuthError(msg){$("auth-error").textContent=msg;$("auth-error").classList.remove("hidden")}
+function traducirError(code){
+  const m={
+    "auth/email-already-in-use":"Ese correo ya tiene una cuenta.",
+    "auth/invalid-email":"Correo inválido.",
+    "auth/weak-password":"La contraseña es muy corta (mínimo 6 caracteres).",
+    "auth/wrong-password":"Contraseña incorrecta.",
+    "auth/user-not-found":"No existe una cuenta con ese correo.",
+    "auth/invalid-credential":"Correo o contraseña incorrectos."
+  };
+  return m[code]||"Ocurrió un error. Intenta de nuevo.";
+}
+
+$("form-login").onsubmit=async e=>{
+  e.preventDefault();
+  try{await auth.signInWithEmailAndPassword($("login-email").value,$("login-pass").value)}
+  catch(err){showAuthError(traducirError(err.code))}
+};
+$("form-register").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const cred=await auth.createUserWithEmailAndPassword($("reg-email").value,$("reg-pass").value);
+    await db.collection("users").doc(cred.user.uid).set({email:cred.user.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(err){showAuthError(traducirError(err.code))}
+};
+$("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    $("logged-out").classList.add("hidden");
+    $("logged-in").classList.remove("hidden");
+    $("user-email").textContent=user.email;
+    cargarCompras(user.uid);
+  }else{
+    $("logged-out").classList.remove("hidden");
+    $("logged-in").classList.add("hidden");
+  }
+});
+
+async function cargarCompras(uid){
+  const lista=$("lista");
+  try{
+    const snap=await db.collection("purchases").where("uid","==",uid).get();
+    if(snap.empty){lista.innerHTML=`<p class="muted">Todavía no tienes juegos comprados. <a href="index.html">Ver el catálogo</a>.</p>`;return}
+    lista.innerHTML="";
+    snap.forEach(doc=>{
+      const d=doc.data();
+      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#"};
+      const row=document.createElement("div");row.className="row";
+      row.innerHTML=`<span>${info.titulo}</span>
+        ${d.status==="paid"
+          ?`<a class="btn" href="${info.pagina}">Jugar</a>`
+          :`<span class="tag pending">Pago en revisión</span>`}`;
+      lista.appendChild(row);
+    });
+  }catch(e){
+    lista.innerHTML=`<p class="status err">No se pudo cargar: ${e.message}</p>`;
+  }
+}
+</script>
+</body>
+</html>
