@@ -152,10 +152,23 @@ auth.onAuthStateChanged(async user=>{
 async function cargarCompras(uid){
   const lista=$("lista");
   try{
-    const snap=await db.collection("purchases").where("uid","==",uid).get();
-    if(snap.empty){lista.innerHTML=`<p class="muted">Todavía no tienes juegos comprados. <a href="index.html">Ver el catálogo</a>.</p>`;return}
+    const [compras,biblioteca]=await Promise.all([
+      db.collection("purchases").where("uid","==",uid).get(),
+      db.collection("library").where("uid","==",uid).get()
+    ]);
+    if(compras.empty&&biblioteca.empty){
+      lista.innerHTML=`<p class="muted">Todavía no tienes juegos en tu biblioteca. <a href="index.html">Ver el catálogo</a>.</p>`;
+      return;
+    }
     lista.innerHTML="";
-    snap.forEach(doc=>{
+    biblioteca.forEach(doc=>{
+      const d=doc.data();
+      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#"};
+      const row=document.createElement("div");row.className="row";
+      row.innerHTML=`<span>${info.titulo}</span><a class="btn" href="${info.pagina}">Jugar</a>`;
+      lista.appendChild(row);
+    });
+    compras.forEach(doc=>{
       const d=doc.data();
       const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#"};
       const row=document.createElement("div");row.className="row";

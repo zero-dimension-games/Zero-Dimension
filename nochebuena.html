@@ -21,20 +21,29 @@
   .card{background:var(--panel);border:1px solid #d8b35a33;border-radius:10px;padding:22px}
   ul.features{padding-left:20px}
   .price{font-size:22px;color:#4fdc8c;font-weight:600}
-  button{font-family:Lora,serif;font-size:16px;padding:12px 20px;border-radius:6px;border:1px solid #d8b35a55;background:var(--green);color:#fff;cursor:pointer}
+  button,input{font-family:Lora,serif;font-size:16px;padding:12px 20px;border-radius:6px;border:1px solid #d8b35a55}
+  button{background:var(--green);color:#fff;cursor:pointer}
   button.secondary{background:#222}
   button:hover{filter:brightness(1.15)}
+  input{background:#000;color:#fff;width:100%;margin-bottom:10px}
   .row{display:flex;gap:10px;flex-wrap:wrap}
   .hidden{display:none !important}
   .playwrap{aspect-ratio:16/9;width:100%;border:1px solid var(--gold);border-radius:8px;overflow:hidden;margin-top:14px}
   .playwrap iframe{width:100%;height:100%;border:0}
+  .status{padding:10px;border-radius:6px;margin:10px 0;font-size:14px}
+  .status.ok{background:#14452f55;border:1px solid #2fa362}
+  .status.err{background:#5a101055;border:1px solid var(--red)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;background:#1a1a1a}
+  .tabs button.active{background:var(--red)}
+  .muted{color:var(--muted);font-size:14px}
   footer{text-align:center;color:var(--muted);padding:40px 20px;font-size:13px}
 </style>
 </head>
 <body>
 
 <header class="hero">
-  <p style="margin-bottom:0"><a href="index.html">← Volver al catálogo</a></p>
+  <p style="margin-bottom:0"><a href="index.html">← Volver al catálogo</a> · <a href="perfil.html">Mi perfil</a></p>
   <h1>Nochebuena sin salida</h1>
   <p class="tag">él está despierto esta noche</p>
   <img src="portada.png" alt="Portada de Nochebuena sin salida">
@@ -57,12 +66,42 @@
 
   <section class="card">
     <p class="price">Gratis</p>
-    <div class="row">
-      <button id="btn-play">Jugar en el navegador</button>
-      <a href="Nochebuena-sin-salida-Windows.zip"><button class="secondary">Descargar para Windows</button></a>
+
+    <div id="need-login">
+      <p class="muted">Inicia sesión para agregar este juego a tu biblioteca.</p>
+      <div class="tabs">
+        <button id="tab-login" class="active">Iniciar sesión</button>
+        <button id="tab-register">Crear cuenta</button>
+      </div>
+      <form id="form-login">
+        <input type="email" id="login-email" placeholder="Correo" required>
+        <input type="password" id="login-pass" placeholder="Contraseña" required>
+        <button type="submit">Entrar</button>
+        <p style="margin:8px 0 0"><a href="#" id="olvide">¿Olvidaste tu contraseña?</a></p>
+      </form>
+      <form id="form-register" class="hidden">
+        <input type="email" id="reg-email" placeholder="Correo" required>
+        <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
+        <button type="submit">Crear cuenta</button>
+      </form>
+      <div id="auth-error" class="status err hidden"></div>
+      <div id="reset-msg" class="status hidden"></div>
     </div>
-    <div id="play-area" class="playwrap hidden">
-      <iframe id="play-frame" src="" allow="autoplay; pointer-lock"></iframe>
+
+    <div id="get-game" class="hidden">
+      <p class="muted">Conectado como <strong id="user-email"></strong> — <a href="#" id="logout">cerrar sesión</a></p>
+      <button id="btn-obtener">Obtener</button>
+    </div>
+
+    <div id="have-game" class="hidden">
+      <p class="status ok">Ya tienes este juego en tu biblioteca.</p>
+      <div class="row">
+        <button id="btn-play">Jugar en el navegador</button>
+        <a href="Nochebuena-sin-salida-Windows.zip"><button class="secondary">Descargar para Windows</button></a>
+      </div>
+      <div id="play-area" class="playwrap hidden">
+        <iframe id="play-frame" src="" allow="autoplay; pointer-lock"></iframe>
+      </div>
     </div>
   </section>
 
@@ -70,10 +109,111 @@
 
 <footer>Nochebuena sin salida — un juego hecho de forma independiente.</footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-document.getElementById("btn-play").onclick=()=>{
-  document.getElementById("play-area").classList.remove("hidden");
-  document.getElementById("play-frame").src="nochebuena-sin-salida.html";
+const firebaseConfig = {
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+const GAME_ID="nochebuena-sin-salida";
+const libId=uid=>uid+"_"+GAME_ID;
+const $=id=>document.getElementById(id);
+
+$("tab-login").onclick=()=>{$("tab-login").classList.add("active");$("tab-register").classList.remove("active");$("form-login").classList.remove("hidden");$("form-register").classList.add("hidden")};
+$("tab-register").onclick=()=>{$("tab-register").classList.add("active");$("tab-login").classList.remove("active");$("form-register").classList.remove("hidden");$("form-login").classList.add("hidden")};
+
+function showAuthError(msg){$("auth-error").textContent=msg;$("auth-error").classList.remove("hidden")}
+function traducirError(code){
+  const m={
+    "auth/email-already-in-use":"Ese correo ya tiene una cuenta.",
+    "auth/invalid-email":"Correo inválido.",
+    "auth/weak-password":"La contraseña es muy corta (mínimo 6 caracteres).",
+    "auth/wrong-password":"Contraseña incorrecta.",
+    "auth/user-not-found":"No existe una cuenta con ese correo.",
+    "auth/invalid-credential":"Correo o contraseña incorrectos."
+  };
+  return m[code]||"Ocurrió un error. Intenta de nuevo.";
+}
+
+$("form-login").onsubmit=async e=>{
+  e.preventDefault();
+  try{await auth.signInWithEmailAndPassword($("login-email").value,$("login-pass").value)}
+  catch(err){showAuthError(traducirError(err.code))}
+};
+$("form-register").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const cred=await auth.createUserWithEmailAndPassword($("reg-email").value,$("reg-pass").value);
+    await db.collection("users").doc(cred.user.uid).set({email:cred.user.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(err){showAuthError(traducirError(err.code))}
+};
+$("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+$("olvide").onclick=async e=>{
+  e.preventDefault();
+  const correo=$("login-email").value.trim();
+  const msg=$("reset-msg");
+  if(!correo){msg.textContent="Primero escribe tu correo arriba, y vuelve a pulsar aquí.";msg.className="status err";return}
+  try{
+    await auth.sendPasswordResetEmail(correo);
+    msg.textContent="Te enviamos un correo a "+correo+" con un enlace para crear una nueva contraseña.";
+    msg.className="status ok";
+  }catch(err){
+    msg.textContent=err.code==="auth/user-not-found"?"No existe una cuenta con ese correo.":"No se pudo enviar el correo.";
+    msg.className="status err";
+  }
+};
+
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    $("need-login").classList.add("hidden");
+    $("user-email").textContent=user.email;
+    try{
+      const doc=await db.collection("library").doc(libId(user.uid)).get();
+      if(doc.exists){
+        $("get-game").classList.add("hidden");
+        $("have-game").classList.remove("hidden");
+      }else{
+        $("get-game").classList.remove("hidden");
+        $("have-game").classList.add("hidden");
+      }
+    }catch(e){
+      $("get-game").classList.remove("hidden");
+    }
+  }else{
+    $("need-login").classList.remove("hidden");
+    $("get-game").classList.add("hidden");
+    $("have-game").classList.add("hidden");
+  }
+});
+
+$("btn-obtener").onclick=async()=>{
+  const user=auth.currentUser;if(!user)return;
+  $("btn-obtener").disabled=true;$("btn-obtener").textContent="Agregando...";
+  try{
+    await db.collection("library").doc(libId(user.uid)).set({
+      uid:user.uid,game:GAME_ID,email:user.email,
+      obtainedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $("get-game").classList.add("hidden");
+    $("have-game").classList.remove("hidden");
+  }catch(e){
+    $("btn-obtener").disabled=false;$("btn-obtener").textContent="Obtener";
+    alert("No se pudo agregar el juego. Intenta de nuevo.");
+  }
+};
+
+$("btn-play").onclick=()=>{
+  $("play-area").classList.remove("hidden");
+  $("play-frame").src="nochebuena-sin-salida.html";
 };
 </script>
 </body>
