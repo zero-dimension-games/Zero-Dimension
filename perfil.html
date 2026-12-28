@@ -61,6 +61,11 @@
   <div id="logged-in" class="hidden">
     <div class="card">
       <p>Conectado como <strong id="user-email"></strong> — <a href="#" id="logout">cerrar sesión</a></p>
+      <form id="form-apodo" style="display:flex;gap:8px;margin-top:10px">
+        <input id="input-apodo" placeholder="Tu apodo" maxlength="20" style="margin:0">
+        <button type="submit" class="btn" style="white-space:nowrap">Guardar apodo</button>
+      </form>
+      <p id="apodo-msg" class="muted" style="margin-top:4px"></p>
     </div>
     <div class="card">
       <h2>Mis juegos</h2>
@@ -123,6 +128,20 @@ $("form-register").onsubmit=async e=>{
 };
 $("logout").onclick=e=>{e.preventDefault();auth.signOut()};
 
+$("form-apodo").onsubmit=async e=>{
+  e.preventDefault();
+  const user=auth.currentUser;if(!user)return;
+  const nuevo=$("input-apodo").value.trim();
+  if(!nuevo){$("apodo-msg").textContent="Escribe un apodo antes de guardar.";return}
+  try{
+    await db.collection("users").doc(user.uid).set({apodo:nuevo},{merge:true});
+    $("user-email").textContent=nuevo;
+    $("apodo-msg").textContent="Apodo guardado.";
+  }catch(err){
+    $("apodo-msg").textContent="No se pudo guardar. Intenta de nuevo.";
+  }
+};
+
 function enmascarar(correo){
   const [u,d]=correo.split("@");
   const visible=u.slice(0,2);
@@ -155,6 +174,7 @@ auth.onAuthStateChanged(async user=>{
     db.collection("users").doc(user.uid).get().then(doc=>{
       const apodo=doc.exists&&doc.data().apodo;
       $("user-email").textContent=apodo||enmascarar(user.email);
+      $("input-apodo").value=apodo||"";
     }).catch(()=>{});
     cargarCompras(user.uid);
   }else{
