@@ -50,6 +50,7 @@
     </form>
     <div id="reset-msg" class="status hidden"></div>
     <form id="form-register" class="hidden">
+      <input type="text" id="reg-apodo" placeholder="Apodo o nombre de usuario (se mostrará en vez de tu correo)" required maxlength="20">
       <input type="email" id="reg-email" placeholder="Correo" required>
       <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
       <button type="submit">Crear cuenta</button>
@@ -114,10 +115,19 @@ $("form-register").onsubmit=async e=>{
   e.preventDefault();
   try{
     const cred=await auth.createUserWithEmailAndPassword($("reg-email").value,$("reg-pass").value);
-    await db.collection("users").doc(cred.user.uid).set({email:cred.user.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection("users").doc(cred.user.uid).set({
+      email:cred.user.email,apodo:$("reg-apodo").value.trim(),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
   }catch(err){showAuthError(traducirError(err.code))}
 };
 $("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+function enmascarar(correo){
+  const [u,d]=correo.split("@");
+  const visible=u.slice(0,2);
+  return visible+"***@"+d;
+}
 
 $("olvide").onclick=async e=>{
   e.preventDefault();
@@ -141,7 +151,11 @@ auth.onAuthStateChanged(async user=>{
   if(user){
     $("logged-out").classList.add("hidden");
     $("logged-in").classList.remove("hidden");
-    $("user-email").textContent=user.email;
+    $("user-email").textContent=enmascarar(user.email);
+    db.collection("users").doc(user.uid).get().then(doc=>{
+      const apodo=doc.exists&&doc.data().apodo;
+      $("user-email").textContent=apodo||enmascarar(user.email);
+    }).catch(()=>{});
     cargarCompras(user.uid);
   }else{
     $("logged-out").classList.remove("hidden");
