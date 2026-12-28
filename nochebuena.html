@@ -97,12 +97,17 @@
       <p class="status ok">Ya tienes este juego en tu biblioteca.</p>
       <div class="row">
         <button id="btn-play">Jugar en el navegador</button>
-        <a href="Nochebuena-sin-salida-Windows.zip"><button class="secondary">Descargar para Windows</button></a>
       </div>
       <div id="play-area" class="playwrap hidden">
         <iframe id="play-frame" src="" allow="autoplay; pointer-lock"></iframe>
       </div>
     </div>
+  </section>
+
+  <section id="rate-section" class="card hidden">
+    <h3>¿Qué te pareció?</h3>
+    <div id="stars-pick" style="font-size:28px;cursor:pointer;letter-spacing:4px"></div>
+    <p id="rate-msg" class="muted" style="margin-top:6px"></p>
   </section>
 
 </div>
@@ -181,9 +186,12 @@ auth.onAuthStateChanged(async user=>{
       if(doc.exists){
         $("get-game").classList.add("hidden");
         $("have-game").classList.remove("hidden");
+        $("rate-section").classList.remove("hidden");
+        cargarMiValoracion(user.uid);
       }else{
         $("get-game").classList.remove("hidden");
         $("have-game").classList.add("hidden");
+        $("rate-section").classList.add("hidden");
       }
     }catch(e){
       $("get-game").classList.remove("hidden");
@@ -192,8 +200,44 @@ auth.onAuthStateChanged(async user=>{
     $("need-login").classList.remove("hidden");
     $("get-game").classList.add("hidden");
     $("have-game").classList.add("hidden");
+    $("rate-section").classList.add("hidden");
   }
 });
+
+// --- valoración con estrellas ---
+let miValoracion=0;
+function pintarEstrellas(seleccion,hover){
+  const n=hover||seleccion;
+  $("stars-pick").innerHTML=[1,2,3,4,5].map(i=>
+    `<span data-n="${i}" style="color:${i<=n?'#d8b35a':'#444'}">★</span>`
+  ).join("");
+}
+pintarEstrellas(0);
+$("stars-pick").addEventListener("mouseover",e=>{
+  const n=e.target.dataset.n;if(n)pintarEstrellas(miValoracion,+n);
+});
+$("stars-pick").addEventListener("mouseout",()=>pintarEstrellas(miValoracion));
+$("stars-pick").addEventListener("click",async e=>{
+  const n=e.target.dataset.n;if(!n)return;
+  const user=auth.currentUser;if(!user)return;
+  miValoracion=+n;pintarEstrellas(miValoracion);
+  $("rate-msg").textContent="Guardando...";
+  try{
+    await db.collection("ratings").doc(user.uid+"_"+GAME_ID).set({
+      uid:user.uid,game:GAME_ID,stars:miValoracion,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $("rate-msg").textContent="¡Gracias por tu valoración!";
+  }catch(err){
+    $("rate-msg").textContent="No se pudo guardar tu valoración.";
+  }
+});
+async function cargarMiValoracion(uid){
+  try{
+    const doc=await db.collection("ratings").doc(uid+"_"+GAME_ID).get();
+    if(doc.exists){miValoracion=doc.data().stars;pintarEstrellas(miValoracion);$("rate-msg").textContent="Ya valoraste este juego. Puedes cambiarlo cuando quieras."}
+  }catch(e){}
+}
 
 $("btn-obtener").onclick=async()=>{
   const user=auth.currentUser;if(!user)return;

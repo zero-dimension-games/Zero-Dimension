@@ -86,7 +86,7 @@ const $=id=>document.getElementById(id);
 
 // mismo catálogo que index.html, para mostrar el título de cada juego comprado
 const juegos=[
-  {id:"nochebuena-sin-salida",titulo:"Nochebuena sin salida",pagina:"nochebuena.html"}
+  {id:"nochebuena-sin-salida",titulo:"Nochebuena sin salida",pagina:"nochebuena.html",portada:"portada.png"}
 ];
 
 $("tab-login").onclick=()=>{$("tab-login").classList.add("active");$("tab-register").classList.remove("active");$("form-login").classList.remove("hidden");$("form-register").classList.add("hidden")};
@@ -163,16 +163,21 @@ async function cargarCompras(uid){
     lista.innerHTML="";
     biblioteca.forEach(doc=>{
       const d=doc.data();
-      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#"};
+      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#",portada:""};
       const row=document.createElement("div");row.className="row";
-      row.innerHTML=`<span>${info.titulo}</span><a class="btn" href="${info.pagina}">Jugar</a>`;
+      row.innerHTML=`<span style="display:flex;align-items:center;gap:10px">
+          <img src="${info.portada}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px">
+          ${info.titulo}</span>
+        <a class="btn" href="${info.pagina}">Jugar</a>`;
       lista.appendChild(row);
     });
     compras.forEach(doc=>{
       const d=doc.data();
-      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#"};
+      const info=juegos.find(j=>j.id===d.game)||{titulo:d.game,pagina:"#",portada:""};
       const row=document.createElement("div");row.className="row";
-      row.innerHTML=`<span>${info.titulo}</span>
+      row.innerHTML=`<span style="display:flex;align-items:center;gap:10px">
+          <img src="${info.portada}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px">
+          ${info.titulo}</span>
         ${d.status==="paid"
           ?`<a class="btn" href="${info.pagina}">Jugar</a>`
           :`<span class="tag pending">Pago en revisión</span>`}`;

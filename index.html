@@ -93,7 +93,6 @@ const juegos=[
     portada:"portada.png",
     precio:"S/ 15.00",
     gratis:true,
-    valoracion:5,
     generos:["terror","gratis"],
     pagina:"nochebuena.html",
     destacado:true
@@ -129,7 +128,14 @@ if(destacados.length>1){
 // --- catálogo ---
 const grid=document.getElementById("grid"),empty=document.getElementById("empty");
 let filtroActivo="todos",busqueda="";
-function estrellas(n){return "★".repeat(n)+"☆".repeat(5-n)}
+const promedios={}; // se llena al cargar las valoraciones reales
+function estrellas(n){const r=Math.round(n);return "★".repeat(r)+"☆".repeat(5-r)}
+function textoValoracion(id){
+  const p=promedios[id];
+  if(!p)return "Cargando valoraciones...";
+  if(!p.count)return "Sin valoraciones aún";
+  return estrellas(p.avg)+` (${p.count})`;
+}
 function pinta(){
   grid.innerHTML="";
   const lista=juegos.filter(j=>
@@ -144,7 +150,7 @@ function pinta(){
       <img src="${j.portada}" alt="${j.titulo}">
       <div class="info">
         <h3>${j.titulo}</h3>
-        <p class="stars">${estrellas(j.valoracion)}</p>
+        <p class="stars">${textoValoracion(j.id)}</p>
         <p class="tag">${j.descripcion}</p>
         <p class="price ${j.gratis?'free':''}">${j.gratis?'Gratis':j.precio}</p>
         <a class="btn" href="${j.pagina}">Ver juego</a>
@@ -153,6 +159,7 @@ function pinta(){
   });
 }
 pinta();
+cargarValoraciones();
 document.querySelectorAll(".filters button").forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll(".filters button").forEach(x=>x.classList.remove("active"));
@@ -161,6 +168,32 @@ document.querySelectorAll(".filters button").forEach(b=>{
   };
 });
 document.getElementById("buscar").oninput=e=>{busqueda=e.target.value;pinta()};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+});
+const db=firebase.firestore();
+async function cargarValoraciones(){
+  for(const j of juegos){
+    try{
+      const snap=await db.collection("ratings").where("game","==",j.id).get();
+      if(snap.empty){promedios[j.id]={avg:0,count:0}}
+      else{
+        let suma=0;snap.forEach(d=>suma+=d.data().stars);
+        promedios[j.id]={avg:suma/snap.size,count:snap.size};
+      }
+    }catch(e){promedios[j.id]={avg:0,count:0}}
+  }
+  pinta();
+}
 </script>
 </body>
 </html>
