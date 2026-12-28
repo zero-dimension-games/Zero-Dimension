@@ -30,6 +30,8 @@
   .hidden{display:none !important}
   .playwrap{aspect-ratio:16/9;width:100%;border:1px solid var(--gold);border-radius:8px;overflow:hidden;margin-top:14px}
   .playwrap iframe{width:100%;height:100%;border:0}
+  .playwrap:fullscreen{aspect-ratio:auto;width:100vw;height:100vh}
+  .playwrap:-webkit-full-screen{aspect-ratio:auto;width:100vw;height:100vh}
   .status{padding:10px;border-radius:6px;margin:10px 0;font-size:14px}
   .status.ok{background:#14452f55;border:1px solid #2fa362}
   .status.err{background:#5a101055;border:1px solid var(--red)}
@@ -97,10 +99,12 @@
       <p class="status ok">Ya tienes este juego en tu biblioteca.</p>
       <div class="row">
         <button id="btn-play">Jugar en el navegador</button>
+        <button id="btn-full" class="secondary hidden">Pantalla completa</button>
       </div>
       <div id="play-area" class="playwrap hidden">
-        <iframe id="play-frame" src="" allow="autoplay; pointer-lock"></iframe>
+        <iframe id="play-frame" src="" allow="autoplay; pointer-lock; fullscreen" allowfullscreen></iframe>
       </div>
+      <p class="muted" id="full-tip" style="display:none">Consejo: usa el botón de arriba para jugar en pantalla completa; se ve y se controla mucho mejor.</p>
     </div>
   </section>
 
@@ -206,31 +210,37 @@ auth.onAuthStateChanged(async user=>{
 
 // --- valoración con estrellas ---
 let miValoracion=0;
-function pintarEstrellas(seleccion,hover){
-  const n=hover||seleccion;
-  $("stars-pick").innerHTML=[1,2,3,4,5].map(i=>
-    `<span data-n="${i}" style="color:${i<=n?'#d8b35a':'#444'}">★</span>`
-  ).join("");
+const starsBox=$("stars-pick");
+const starEls=[];
+for(let i=1;i<=5;i++){
+  const s=document.createElement("span");
+  s.textContent="★";
+  s.dataset.n=i;
+  starsBox.appendChild(s);
+  starEls.push(s);
+}
+function pintarEstrellas(n){
+  starEls.forEach((el,idx)=>{el.style.color=(idx<n)?"#d8b35a":"#444"});
 }
 pintarEstrellas(0);
-$("stars-pick").addEventListener("mouseover",e=>{
-  const n=e.target.dataset.n;if(n)pintarEstrellas(miValoracion,+n);
-});
-$("stars-pick").addEventListener("mouseout",()=>pintarEstrellas(miValoracion));
-$("stars-pick").addEventListener("click",async e=>{
-  const n=e.target.dataset.n;if(!n)return;
-  const user=auth.currentUser;if(!user)return;
-  miValoracion=+n;pintarEstrellas(miValoracion);
-  $("rate-msg").textContent="Guardando...";
-  try{
-    await db.collection("ratings").doc(user.uid+"_"+GAME_ID).set({
-      uid:user.uid,game:GAME_ID,stars:miValoracion,
-      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    $("rate-msg").textContent="¡Gracias por tu valoración!";
-  }catch(err){
-    $("rate-msg").textContent="No se pudo guardar tu valoración.";
-  }
+starEls.forEach(s=>{
+  s.onmouseover=()=>pintarEstrellas(+s.dataset.n);
+  s.onmouseout=()=>pintarEstrellas(miValoracion);
+  s.onclick=async()=>{
+    const user=auth.currentUser;if(!user)return;
+    miValoracion=+s.dataset.n;
+    pintarEstrellas(miValoracion);
+    $("rate-msg").textContent="Guardando...";
+    try{
+      await db.collection("ratings").doc(user.uid+"_"+GAME_ID).set({
+        uid:user.uid,game:GAME_ID,stars:miValoracion,
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      $("rate-msg").textContent="¡Gracias por tu valoración!";
+    }catch(err){
+      $("rate-msg").textContent="No se pudo guardar tu valoración.";
+    }
+  };
 });
 async function cargarMiValoracion(uid){
   try{
@@ -258,6 +268,13 @@ $("btn-obtener").onclick=async()=>{
 $("btn-play").onclick=()=>{
   $("play-area").classList.remove("hidden");
   $("play-frame").src="nochebuena-sin-salida.html";
+  $("btn-full").classList.remove("hidden");
+  $("full-tip").style.display="block";
+};
+$("btn-full").onclick=()=>{
+  const el=$("play-area");
+  const pedir=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+  if(pedir)pedir.call(el);
 };
 </script>
 </body>
