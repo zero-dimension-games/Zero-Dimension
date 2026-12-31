@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruta Zombi</title>
+<meta name="description" content="Ruta Zombi: supervivencia contra zombis para jugar en el navegador.">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#05070a;--panel:#0d1117cc;--red:#c3202c;--green:#14452f;--gold:#d8b35a;--text:#e9e2d0;--muted:#9a9488}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Lora,serif;line-height:1.6}
+  h1,h2,h3{font-family:Creepster,cursive;letter-spacing:1px;color:var(--red);text-shadow:0 0 12px #c3202c55}
+  a{color:var(--gold)}
+  .wrap{max-width:900px;margin:0 auto;padding:24px}
+  header.hero{position:relative;text-align:center;padding:60px 20px 40px;background:radial-gradient(ellipse at top,#1a1020 0%,#05070a 70%)}
+  header.hero img{max-width:100%;border-radius:10px;box-shadow:0 10px 50px #000a;margin-top:14px}
+  header.hero h1{font-size:clamp(32px,7vw,56px);margin:0}
+  header.hero p.tag{color:var(--muted);font-style:italic}
+  section{margin:36px 0}
+  .card{background:var(--panel);border:1px solid #d8b35a33;border-radius:10px;padding:22px}
+  ul.features{padding-left:20px}
+  .price{font-size:22px;color:#4fdc8c;font-weight:600}
+  button,input{font-family:Lora,serif;font-size:16px;padding:12px 20px;border-radius:6px;border:1px solid #d8b35a55}
+  button{background:var(--green);color:#fff;cursor:pointer}
+  button.secondary{background:#222}
+  button:hover{filter:brightness(1.15)}
+  input{background:#000;color:#fff;width:100%;margin-bottom:10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .hidden{display:none !important}
+  .playwrap{aspect-ratio:16/9;width:100%;border:1px solid var(--gold);border-radius:8px;overflow:hidden;margin-top:14px}
+  .playwrap iframe{width:100%;height:100%;border:0}
+  .playwrap:fullscreen{aspect-ratio:auto;width:100vw;height:100vh}
+  .playwrap:-webkit-full-screen{aspect-ratio:auto;width:100vw;height:100vh}
+  .status{padding:10px;border-radius:6px;margin:10px 0;font-size:14px}
+  .status.ok{background:#14452f55;border:1px solid #2fa362}
+  .status.err{background:#5a101055;border:1px solid var(--red)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;background:#1a1a1a}
+  .tabs button.active{background:var(--red)}
+  .muted{color:var(--muted);font-size:14px}
+  footer{text-align:center;color:var(--muted);padding:40px 20px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <p style="margin-bottom:0"><a href="index.html">← Volver al catálogo</a> · <a href="perfil.html">Mi perfil</a></p>
+  <h1>Ruta Zombi</h1>
+  <p class="tag">sobrevive al camino</p>
+  <img src="ruta-zombi.png" alt="Portada de Ruta Zombi">
+</header>
+
+<div class="wrap">
+
+  <section class="card">
+    <h2>El juego</h2>
+    <p>La ruta está infestada. Los zombis no descansan y cada paso cuenta: mantente alerta y sobrevive todo lo que puedas.</p>
+    <ul class="features">
+      <li>Supervivencia contra zombis</li>
+      <li>Dos modos de dificultad: Normal y Pesadilla</li>
+      <li>Se juega en el navegador, sin instalar nada</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <p class="price">Gratis</p>
+
+    <div id="need-login">
+      <p class="muted">Inicia sesión para agregar este juego a tu biblioteca.</p>
+      <div class="tabs">
+        <button id="tab-login" class="active">Iniciar sesión</button>
+        <button id="tab-register">Crear cuenta</button>
+      </div>
+      <form id="form-login">
+        <input type="email" id="login-email" placeholder="Correo" required>
+        <input type="password" id="login-pass" placeholder="Contraseña" required>
+        <button type="submit">Entrar</button>
+        <p style="margin:8px 0 0"><a href="#" id="olvide">¿Olvidaste tu contraseña?</a></p>
+      </form>
+      <form id="form-register" class="hidden">
+        <input type="text" id="reg-apodo" placeholder="Apodo o nombre de usuario (se mostrará en vez de tu correo)" required maxlength="20">
+        <input type="email" id="reg-email" placeholder="Correo" required>
+        <input type="password" id="reg-pass" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
+        <button type="submit">Crear cuenta</button>
+      </form>
+      <div id="auth-error" class="status err hidden"></div>
+      <div id="reset-msg" class="status hidden"></div>
+    </div>
+
+    <div id="get-game" class="hidden">
+      <p class="muted">Conectado como <strong id="user-email"></strong> — <a href="#" id="logout">cerrar sesión</a></p>
+      <button id="btn-obtener">Obtener</button>
+    </div>
+
+    <div id="have-game" class="hidden">
+      <p class="status ok">Ya tienes este juego en tu biblioteca.</p>
+      <div class="row">
+        <button id="btn-play">Jugar en el navegador</button>
+        <button id="btn-full" class="secondary hidden">Pantalla completa</button>
+      </div>
+      <div id="play-area" class="playwrap hidden">
+        <iframe id="play-frame" src="" allow="autoplay; pointer-lock; fullscreen" allowfullscreen></iframe>
+      </div>
+      <p class="muted" id="full-tip" style="display:none">Consejo: usa el botón de arriba para jugar en pantalla completa; se ve y se controla mucho mejor.</p>
+    </div>
+  </section>
+
+  <section id="rate-section" class="card hidden">
+    <h3>¿Qué te pareció?</h3>
+    <div id="stars-pick" style="font-size:28px;cursor:pointer;letter-spacing:4px"></div>
+    <p id="rate-msg" class="muted" style="margin-top:6px"></p>
+  </section>
+
+</div>
+
+<footer>Ruta Zombi — un juego hecho de forma independiente.</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDoPlkj7qOXZFzD0GpHQry4Vtjbs5w0rko",
+  authDomain: "nochebuena-sin-salida.firebaseapp.com",
+  projectId: "nochebuena-sin-salida",
+  storageBucket: "nochebuena-sin-salida.firebasestorage.app",
+  messagingSenderId: "676280898767",
+  appId: "1:676280898767:web:1b4f1fffa97ba4f02313ba"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+const GAME_ID="ruta-zombi";
+const libId=uid=>uid+"_"+GAME_ID;
+const $=id=>document.getElementById(id);
+
+$("tab-login").onclick=()=>{$("tab-login").classList.add("active");$("tab-register").classList.remove("active");$("form-login").classList.remove("hidden");$("form-register").classList.add("hidden")};
+$("tab-register").onclick=()=>{$("tab-register").classList.add("active");$("tab-login").classList.remove("active");$("form-register").classList.remove("hidden");$("form-login").classList.add("hidden")};
+
+function showAuthError(msg){$("auth-error").textContent=msg;$("auth-error").classList.remove("hidden")}
+function traducirError(code){
+  const m={
+    "auth/email-already-in-use":"Ese correo ya tiene una cuenta.",
+    "auth/invalid-email":"Correo inválido.",
+    "auth/weak-password":"La contraseña es muy corta (mínimo 6 caracteres).",
+    "auth/wrong-password":"Contraseña incorrecta.",
+    "auth/user-not-found":"No existe una cuenta con ese correo.",
+    "auth/invalid-credential":"Correo o contraseña incorrectos."
+  };
+  return m[code]||"Ocurrió un error. Intenta de nuevo.";
+}
+
+$("form-login").onsubmit=async e=>{
+  e.preventDefault();
+  try{await auth.signInWithEmailAndPassword($("login-email").value,$("login-pass").value)}
+  catch(err){showAuthError(traducirError(err.code))}
+};
+$("form-register").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const cred=await auth.createUserWithEmailAndPassword($("reg-email").value,$("reg-pass").value);
+    await db.collection("users").doc(cred.user.uid).set({
+      email:cred.user.email,apodo:$("reg-apodo").value.trim(),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }catch(err){showAuthError(traducirError(err.code))}
+};
+$("logout").onclick=e=>{e.preventDefault();auth.signOut()};
+
+function enmascarar(correo){
+  const [u,d]=correo.split("@");
+  return u.slice(0,2)+"***@"+d;
+}
+
+$("olvide").onclick=async e=>{
+  e.preventDefault();
+  const correo=$("login-email").value.trim();
+  const msg=$("reset-msg");
+  if(!correo){msg.textContent="Primero escribe tu correo arriba, y vuelve a pulsar aquí.";msg.className="status err";return}
+  try{
+    await auth.sendPasswordResetEmail(correo);
+    msg.textContent="Te enviamos un correo a "+correo+" con un enlace para crear una nueva contraseña.";
+    msg.className="status ok";
+  }catch(err){
+    msg.textContent=err.code==="auth/user-not-found"?"No existe una cuenta con ese correo.":"No se pudo enviar el correo.";
+    msg.className="status err";
+  }
+};
+
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    $("need-login").classList.add("hidden");
+    $("user-email").textContent=enmascarar(user.email);
+    db.collection("users").doc(user.uid).get().then(doc=>{
+      const apodo=doc.exists&&doc.data().apodo;
+      $("user-email").textContent=apodo||enmascarar(user.email);
+    }).catch(()=>{});
+    try{
+      const doc=await db.collection("library").doc(libId(user.uid)).get();
+      if(doc.exists){
+        $("get-game").classList.add("hidden");
+        $("have-game").classList.remove("hidden");
+        $("rate-section").classList.remove("hidden");
+        cargarMiValoracion(user.uid);
+      }else{
+        $("get-game").classList.remove("hidden");
+        $("have-game").classList.add("hidden");
+        $("rate-section").classList.add("hidden");
+      }
+    }catch(e){
+      $("get-game").classList.remove("hidden");
+    }
+  }else{
+    $("need-login").classList.remove("hidden");
+    $("get-game").classList.add("hidden");
+    $("have-game").classList.add("hidden");
+    $("rate-section").classList.add("hidden");
+  }
+});
+
+// --- valoración con estrellas ---
+let miValoracion=0;
+const starsBox=$("stars-pick");
+const starEls=[];
+for(let i=1;i<=5;i++){
+  const s=document.createElement("span");
+  s.textContent="★";
+  s.dataset.n=i;
+  starsBox.appendChild(s);
+  starEls.push(s);
+}
+function pintarEstrellas(n){
+  starEls.forEach((el,idx)=>{el.style.color=(idx<n)?"#d8b35a":"#444"});
+}
+pintarEstrellas(0);
+starEls.forEach(s=>{
+  s.onmouseover=()=>pintarEstrellas(+s.dataset.n);
+  s.onmouseout=()=>pintarEstrellas(miValoracion);
+  s.onclick=async()=>{
+    const user=auth.currentUser;if(!user)return;
+    miValoracion=+s.dataset.n;
+    pintarEstrellas(miValoracion);
+    $("rate-msg").textContent="Guardando...";
+    try{
+      await db.collection("ratings").doc(user.uid+"_"+GAME_ID).set({
+        uid:user.uid,game:GAME_ID,stars:miValoracion,
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      $("rate-msg").textContent="¡Gracias por tu valoración!";
+    }catch(err){
+      $("rate-msg").textContent="No se pudo guardar tu valoración.";
+    }
+  };
+});
+async function cargarMiValoracion(uid){
+  try{
+    const doc=await db.collection("ratings").doc(uid+"_"+GAME_ID).get();
+    if(doc.exists){miValoracion=doc.data().stars;pintarEstrellas(miValoracion);$("rate-msg").textContent="Ya valoraste este juego. Puedes cambiarlo cuando quieras."}
+  }catch(e){}
+}
+
+$("btn-obtener").onclick=async()=>{
+  const user=auth.currentUser;if(!user)return;
+  $("btn-obtener").disabled=true;$("btn-obtener").textContent="Agregando...";
+  try{
+    await db.collection("library").doc(libId(user.uid)).set({
+      uid:user.uid,game:GAME_ID,email:user.email,
+      obtainedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $("get-game").classList.add("hidden");
+    $("have-game").classList.remove("hidden");
+  }catch(e){
+    $("btn-obtener").disabled=false;$("btn-obtener").textContent="Obtener";
+    alert("No se pudo agregar el juego. Intenta de nuevo.");
+  }
+};
+
+// Ajusta el juego de Unity (960x600 fijo) al tamaño del recuadro
+$("play-frame").onload=()=>{
+  const d=$("play-frame").contentDocument;
+  if(!d||!d.querySelector("#unity-canvas"))return;
+  const st=d.createElement("style");
+  st.textContent="html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#unity-container{position:fixed!important;left:0!important;top:0!important;transform:none!important;width:100%!important;height:100%!important}#unity-canvas{width:100%!important;height:100%!important}#unity-footer{display:none}";
+  d.head.appendChild(st);
+};
+
+$("btn-play").onclick=()=>{
+  $("play-area").classList.remove("hidden");
+  $("play-frame").src="RutaZombi/index.html";
+  $("btn-full").classList.remove("hidden");
+  $("full-tip").style.display="block";
+};
+$("btn-full").onclick=()=>{
+  const el=$("play-area");
+  const pedir=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+  if(pedir)pedir.call(el);
+};
+</script>
+</body>
+</html>
